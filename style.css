@@ -71,7 +71,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 @media (max-width: 520px) { .hero { padding: 0; } .hero img { border-radius: 0; border-left: 0; border-right: 0; } }
 
 /* ---------- chips ---------- */
-.chips { display: flex; gap: 8px; overflow-x: auto; padding-top: 16px; padding-bottom: 8px; scrollbar-width: none; }
+.chips { display: flex; gap: 8px; overflow-x: auto; padding-top: 12px; padding-bottom: 10px; scrollbar-width: none; position: sticky; top: var(--topbar-h, 64px); z-index: 15; background: rgba(11,13,12,.94); backdrop-filter: blur(6px); }
 .chips::-webkit-scrollbar { display: none; }
 .chip {
   flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
@@ -81,6 +81,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .chip:hover { color: var(--text-strong); border-color: #3a4640; }
 .chip.active { background: var(--green); color: #0b0d0c; border-color: var(--green); }
 @media (min-width: 900px) { .chips { flex-wrap: wrap; overflow: visible; } }
+.section { scroll-margin-top: 140px; }
 
 /* ---------- sections ---------- */
 .section { padding-top: 28px; scroll-margin-top: 80px; }

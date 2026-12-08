@@ -310,12 +310,17 @@
     const setActive = (id) => chips.forEach((c) => {
       const on = c.dataset.target === id;
       c.classList.toggle('active', on);
-      if (on) c.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (on) {
+        // only slide the chip row sideways; never move the page itself
+        const row = c.parentElement;
+        const left = c.offsetLeft - row.offsetLeft - 16;
+        if (left < row.scrollLeft || left + c.offsetWidth + 32 > row.scrollLeft + row.clientWidth) row.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+      }
     });
     const io = new IntersectionObserver((entries) => {
       const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
       if (vis) setActive(vis.target.id);
-    }, { rootMargin: '-90px 0px -60% 0px' });
+    }, { rootMargin: '-150px 0px -55% 0px' });
     document.querySelectorAll('.section').forEach((s) => io.observe(s));
     setActive(chips[0].dataset.target);
   }
@@ -323,6 +328,8 @@
   // ---------------- start ----------------
   async function start() {
     $('#year').textContent = new Date().getFullYear();
+    const setBarH = () => document.documentElement.style.setProperty('--topbar-h', $('.topbar').offsetHeight + 'px');
+    setBarH(); addEventListener('resize', setBarH);
     $('#basketBtn').addEventListener('click', openBasket);
     $('#accountBtn').addEventListener('click', () => {
       if (basket && basket.username) { if (confirm('Log out of ' + basket.username + '?')) logout(); }
