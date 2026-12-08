@@ -93,18 +93,28 @@
     return basket;
   }
 
-  async function addToBasket(pkg) {
-    const b = await ensureBasket();
-    if (!b.username) {
-      localStorage.setItem(LS_PENDING, String(pkg.ident || pkg.id));
-      return openLogin('Log in with Steam to add ' + pkg.name + ' to your basket.');
-    }
-    await postPackage(b.ident, pkg.ident || pkg.id);
-    toast(pkg.name + ' added to your basket');
+  // how many of a package are already in the basket (matched by numeric id)
+  function qtyInBasket(pkg) {
+    const line = basketItems().find((l) => String(l.id) === String(pkg.id));
+    return line ? ((line.in_basket && line.in_basket.quantity) || 1) : 0;
   }
 
-  async function postPackage(ident, pkgId) {
-    const body = { package_id: String(pkgId), quantity: 1 };
+  async function addToBasket(pkg, qty = 1) {
+    const b = await ensureBasket();
+    if (!b.username) {
+      localStorage.setItem(LS_PENDING, JSON.stringify({ id: String(pkg.ident || pkg.id), qty }));
+      return openLogin('Log in with Steam to add ' + pkg.name + ' to your basket.');
+    }
+    const have = qtyInBasket(pkg);
+    if (have > 0 && !pkg.disable_quantity) await setQuantity(pkg.id, have + qty);
+    else if (have > 0) { toast(pkg.name + ' is already in your basket'); return; }
+    else await postPackage(b.ident, pkg.ident || pkg.id, qty);
+    const now = qtyInBasket(pkg);
+    toast(now > 1 ? pkg.name + ' added (' + now + ' in basket)' : pkg.name + ' added to your basket');
+  }
+
+  async function postPackage(ident, pkgId, qty = 1) {
+    const body = { package_id: String(pkgId), quantity: qty };
     let r;
     try {
       r = await api(API + '/baskets/' + encodeURIComponent(ident) + '/packages', { method: 'POST', body });
@@ -116,13 +126,27 @@
     updateBasketCount();
   }
 
+  async function setQuantity(pkgId, qty) {
+    if (qty < 1) return removeFromBasket(pkgId);
+    const id = encodeURIComponent(basket.ident);
+    let r;
+    try {
+      r = await api(API + '/baskets/' + id + '/packages/' + encodeURIComponent(pkgId), { method: 'PUT', body: { quantity: qty } });
+    } catch (e) {
+      if (e.status !== 404 && e.status !== 405) throw e;
+      r = await api(acct('/' + id + '/packages/' + encodeURIComponent(pkgId)), { method: 'PUT', body: { quantity: qty } });
+    }
+    // some API versions return the basket, others nothing: re-read to be sure
+    if (r && r.data && r.data.ident) basket = r.data; else await loadBasket();
+    updateBasketCount();
+  }
+
   async function removeFromBasket(pkgId) {
     const r = await api(API + '/baskets/' + encodeURIComponent(basket.ident) + '/packages/remove', {
       method: 'POST', body: { package_id: pkgId },
     });
     basket = r.data;
     updateBasketCount();
-    renderBasket();
   }
 
   function basketItems() { return (basket && basket.packages) || []; }
@@ -135,6 +159,40 @@
     label.textContent = basket && basket.username ? basket.username : 'Log in';
   }
 
+  // run a basket change from the drawer, keeping the drawer in sync
+  async function basketAction(btn, fn) {
+    const row = btn.closest('.sheet-body');
+    row && row.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    try { await fn(); } catch (e) { toast(e.message); }
+    renderBasket();
+  }
+
+  // suggestions: things that go with what's in the basket, else cheap popular add-ons
+  const PAIRS = [
+    [/quarry|pumpjack/i, /survey/i],
+    [/quarry|pumpjack/i, /serum/i],
+    [/vip|legend/i, /serum/i],
+    [/vip|legend/i, /recycler/i],
+    [/generator|turbine/i, /tech trash/i],
+    [/recycler/i, /scrap/i],
+    [/fuel/i, /turbo/i],
+  ];
+  function suggestions(limit = 3) {
+    const inBasket = new Set(basketItems().map((l) => String(l.id)));
+    const names = basketItems().map((l) => l.name).join(' | ');
+    const pool = [...packagesById.values()].filter((p) => !inBasket.has(String(p.id)) && !isVipPackage(p));
+    const picked = [];
+    for (const [has, want] of PAIRS) {
+      if (!has.test(names)) continue;
+      const p = pool.find((x) => want.test(x.name) && !picked.includes(x));
+      if (p) picked.push(p);
+      if (picked.length >= limit) break;
+    }
+    const rest = pool.filter((p) => !picked.includes(p)).sort((a, b) => a.total_price - b.total_price);
+    for (const p of rest) { if (picked.length >= limit) break; picked.push(p); }
+    return picked.slice(0, limit);
+  }
+
   function renderBasket() {
     const body = $('#basketBody');
     body.replaceChildren();
@@ -144,27 +202,42 @@
       body.append(el('p', { class: 'empty' }, 'Your basket is empty.'));
       $('#basketTotal').textContent = '-';
       $('#checkoutBtn').disabled = true;
-      return;
+    } else {
+      for (const p of items) {
+        const qty = (p.in_basket && p.in_basket.quantity) || 1;
+        const each = p.in_basket && p.in_basket.price != null ? p.in_basket.price : p.total_price;
+        const info = byNumericId.get(String(p.id));
+        const fixedQty = info ? info.disable_quantity : false;
+        body.append(el('div', { class: 'line' },
+          el('div', { class: 'nm' }, p.name, el('small', {}, money(each, basket.currency) + (qty > 1 ? ' each' : ''))),
+          el('div', { class: 'qty', role: 'group', 'aria-label': 'Quantity of ' + p.name },
+            el('button', { class: 'qty-btn', type: 'button', 'aria-label': qty > 1 ? 'One less ' + p.name : 'Remove ' + p.name,
+              onclick: (ev) => basketAction(ev.currentTarget, () => setQuantity(p.id, qty - 1)) }, qty > 1 ? svg('<path d="M5 12h14"/>') : svg(ICON_TRASH)),
+            el('span', { class: 'qty-n' }, String(qty)),
+            el('button', { class: 'qty-btn', type: 'button', 'aria-label': 'One more ' + p.name, disabled: fixedQty,
+              onclick: (ev) => basketAction(ev.currentTarget, () => setQuantity(p.id, qty + 1)) }, svg('<path d="M12 5v14M5 12h14"/>')))));
+      }
+      $('#basketTotal').textContent = money(basket.total_price, basket.currency);
+      $('#checkoutBtn').disabled = !(basket.links && basket.links.checkout);
     }
-    for (const p of items) {
-      const qty = (p.in_basket && p.in_basket.quantity) || 1;
-      const price = p.in_basket && p.in_basket.price != null ? p.in_basket.price : p.total_price;
-      body.append(el('div', { class: 'line' },
-        el('div', { class: 'nm' }, p.name, el('small', {}, qty > 1 ? qty + ' x ' : '', money(price, basket.currency))),
-        el('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Remove ' + p.name, onclick: async (ev) => {
-          ev.currentTarget.disabled = true;
-          try { await removeFromBasket(p.id); } catch (e) { toast(e.message); ev.currentTarget.disabled = false; }
-        } }, svg(ICON_TRASH))));
+
+    const sugg = suggestions(3);
+    if (sugg.length && basket && basket.username) {
+      body.append(el('h3', { class: 'sugg-title' }, items.length ? 'Players also grab' : 'Popular picks'));
+      body.append(el('div', { class: 'sugg' }, sugg.map((p) => el('div', { class: 'sugg-item' },
+        el('div', { class: 'sugg-img' }, p.image ? el('img', { src: p.image, alt: '', loading: 'lazy' }) : null),
+        el('div', { class: 'sugg-nm' }, p.name),
+        el('div', { class: 'amt' }, money(p.total_price, p.currency)),
+        el('button', { class: 'btn btn-teal btn-block', type: 'button',
+          onclick: (ev) => basketAction(ev.currentTarget, () => addToBasket(p, 1)) }, 'Add')))));
     }
-    $('#basketTotal').textContent = money(basket.total_price, basket.currency);
-    $('#checkoutBtn').disabled = !(basket.links && basket.links.checkout);
   }
 
   async function openBasket() {
     await loadBasket();
     updateBasketCount();
     renderBasket();
-    $('#basketDialog').showModal();
+    if (!$('#basketDialog').open) $('#basketDialog').showModal();
   }
 
   // ---------------- login (Steam via Tebex) ----------------
@@ -195,6 +268,9 @@
 
   // ---------------- catalogue ----------------
   let packagesById = new Map();
+  let byNumericId = new Map();
+  let vipIds = new Set();
+  const isVipPackage = (p) => vipIds.has(String(p.id));
 
   function isVipCategory(c) { return /vip|rank|member/i.test(c.name || '') || /vip/i.test(c.slug || ''); }
 
@@ -230,10 +306,22 @@
     if (p.image) { img.src = p.image; img.alt = p.name; img.hidden = false; } else { img.hidden = true; }
     $('#pkgPrice').replaceChildren(priceNode(p));
     $('#pkgDesc').innerHTML = p.description || '';
+    let qty = 1;
+    const n = $('#pkgQtyN');
+    const stepper = $('#pkgQty');
+    stepper.hidden = !!p.disable_quantity || isVipPackage(p);
     const add = $('#pkgAdd');
+    const paint = () => {
+      n.textContent = qty;
+      add.textContent = qty > 1 ? 'Add ' + qty + ' to basket - ' + money(p.total_price * qty, p.currency) : 'Add to basket';
+      $('#pkgMinus').disabled = qty <= 1;
+    };
+    $('#pkgMinus').onclick = () => { qty = Math.max(1, qty - 1); paint(); };
+    $('#pkgPlus').onclick = () => { qty = Math.min(99, qty + 1); paint(); };
+    paint();
     add.onclick = async () => {
       add.disabled = true;
-      try { await addToBasket(p); $('#pkgDialog').close(); } catch (e) { toast(e.message); }
+      try { await addToBasket(p, qty); $('#pkgDialog').close(); } catch (e) { toast(e.message); }
       add.disabled = false;
     };
     $('#pkgDialog').showModal();
@@ -278,14 +366,14 @@
     const main = $('#catalog');
     const chips = $('#chips');
     main.replaceChildren(); chips.replaceChildren();
-    packagesById = new Map();
+    packagesById = new Map(); byNumericId = new Map(); vipIds = new Set();
     const cats = categories.filter((c) => (c.packages || []).length).sort((a, b) => (a.order || 0) - (b.order || 0));
     // VIP first, the rest in Tebex order
     cats.sort((a, b) => (isVipCategory(b) ? 1 : 0) - (isVipCategory(a) ? 1 : 0));
 
     for (const c of cats) {
       const pkgs = [...c.packages].sort((a, b) => (a.order || 0) - (b.order || 0));
-      pkgs.forEach((p) => packagesById.set(String(p.ident || p.id), p));
+      pkgs.forEach((p) => { packagesById.set(String(p.ident || p.id), p); byNumericId.set(String(p.id), p); if (isVipCategory(c)) vipIds.add(String(p.id)); });
       chips.append(el('a', { class: 'chip', href: '#' + slugOf(c), 'data-target': slugOf(c) }, svg(chipIcon(c)), c.name));
 
       const sec = el('section', { class: 'section', id: slugOf(c) }, el('h2', {}, c.name));
@@ -346,9 +434,17 @@
     }
 
     const params = new URLSearchParams(location.search);
-    const returningFromLogin = params.has('auth');
-    const finished = params.has('done');
-    if (returningFromLogin || finished) history.replaceState(null, '', SITE + location.hash);
+    if (params.has('auth') || params.has('done')) {
+      // Replace this page with a plain store URL. A browser "reload as desktop site" re-requests the
+      // first URL of the redirect chain (the Steam login), so the login return must not stay in history.
+      sessionStorage.setItem('kimi_return', params.has('done') ? 'done' : 'auth');
+      location.replace(SITE + location.hash);
+      return;
+    }
+    const ret = sessionStorage.getItem('kimi_return');
+    sessionStorage.removeItem('kimi_return');
+    const returningFromLogin = ret === 'auth';
+    const finished = ret === 'done';
     if (finished) {
       localStorage.removeItem(LS_BASKET);
       toast('Thank you! Your purchase will arrive in game shortly.', 7000);
@@ -365,12 +461,14 @@
     updateBasketCount();
 
     if (returningFromLogin) {
-      const pending = localStorage.getItem(LS_PENDING);
+      const raw = localStorage.getItem(LS_PENDING);
       localStorage.removeItem(LS_PENDING);
       if (basket && basket.username) {
         toast('Logged in as ' + basket.username);
-        if (pending) {
-          try { await postPackage(basket.ident, pending); } catch (e) { toast(e.message); }
+        if (raw) {
+          let pend; try { pend = JSON.parse(raw); } catch (e) { pend = { id: raw, qty: 1 }; }
+          if (typeof pend !== 'object' || pend === null) pend = { id: String(raw), qty: 1 };
+          try { await postPackage(basket.ident, pend.id, pend.qty || 1); } catch (e) { toast(e.message); }
           openBasket();
         }
       }

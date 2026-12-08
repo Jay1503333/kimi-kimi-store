@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <header class="topbar">
@@ -65,6 +65,14 @@
     <div class="desc" id="pkgDesc"></div>
   </div>
   <div class="sheet-actions">
+    <div class="qty-row" id="pkgQty">
+      <span>Quantity</span>
+      <div class="qty" role="group" aria-label="Quantity">
+        <button class="qty-btn" id="pkgMinus" type="button" aria-label="One less"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <span class="qty-n" id="pkgQtyN">1</span>
+        <button class="qty-btn" id="pkgPlus" type="button" aria-label="One more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      </div>
+    </div>
     <button class="btn btn-teal btn-block" id="pkgAdd" type="button">Add to basket</button>
   </div>
 </dialog>
@@ -90,7 +98,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="config.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="config.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
