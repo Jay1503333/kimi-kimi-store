@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kimi-Kimi Store | PvE 5x Zombies Rust</title>
+<meta name="description" content="Official store for Kimi-Kimi, a PvE 5x zombie survival Rust server. VIP ranks, quarry packs, resources and more, delivered in game.">
+<meta property="og:title" content="Kimi-Kimi Store">
+<meta property="og:description" content="VIP ranks, quarry packs and more for the Kimi-Kimi PvE 5x Zombies Rust server.">
+<meta property="og:image" content="assets/banner.jpg">
+<meta name="theme-color" content="#0b0d0c">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="brand-row">
+      <a class="brand" href="./">KIMI<span>-</span>KIMI</a>
+      <a class="discord-link" href="https://discord.gg/tzsJsCUpau" id="discordLink" target="_blank" rel="noopener">Discord</a>
+    </div>
+    <div class="actions">
+      <button class="btn btn-ghost" id="accountBtn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>
+        <span id="accountLabel">Log in</span>
+      </button>
+      <button class="btn btn-teal" id="basketBtn" type="button" aria-label="Open basket">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.5 11h11L21 7H6.5"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg>
+        <span class="hide-sm">Basket</span>
+        <span class="count" id="basketCount" hidden>0</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<section class="hero wrap">
+  <img src="assets/banner.jpg" alt="Kimi-Kimi: zombie survival PvE. 5x gather, virtual quarries, 24/7 zombie hordes, no raiding, monthly wipe." width="1024" height="512">
+</section>
+
+<nav class="chips wrap" id="chips" aria-label="Categories"></nav>
+
+<main class="wrap" id="catalog">
+  <p class="loading" id="loading">Loading the store...</p>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <p class="connect">Server: <strong>Kimi-Kimi PvE 5x Zombies</strong> &middot; F1 console: <code>client.connect 104.143.2.3:28015</code></p>
+    <p>Purchases are delivered to you in game automatically. Be on the server when you buy. Problems with an order? Ask in our Discord <strong>#support</strong> channel.</p>
+    <p class="legal">This store's checkout is operated by Tebex Limited, who handle product fulfilment, billing support and refunds. &copy; <span id="year"></span> Kimi-Kimi. Not affiliated with Facepunch Studios.</p>
+    <p class="legal"><a href="https://checkout.tebex.io/terms" target="_blank" rel="noopener">Terms &amp; Conditions</a> &middot; <a href="https://checkout.tebex.io/privacy" target="_blank" rel="noopener">Privacy Policy</a> &middot; <a href="https://checkout.tebex.io/impressum" target="_blank" rel="noopener">Impressum</a></p>
+  </div>
+</footer>
+
+<!-- package details -->
+<dialog id="pkgDialog" class="sheet" aria-labelledby="pkgTitle">
+  <form method="dialog" class="sheet-close-row"><button class="icon-btn" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+  <div class="sheet-body">
+    <img id="pkgImg" alt="" class="sheet-img">
+    <h2 id="pkgTitle"></h2>
+    <div class="sheet-price" id="pkgPrice"></div>
+    <div class="desc" id="pkgDesc"></div>
+  </div>
+  <div class="sheet-actions">
+    <button class="btn btn-teal btn-block" id="pkgAdd" type="button">Add to basket</button>
+  </div>
+</dialog>
+
+<!-- basket -->
+<dialog id="basketDialog" class="sheet" aria-labelledby="basketTitle">
+  <form method="dialog" class="sheet-close-row"><h2 id="basketTitle">Your basket</h2><button class="icon-btn" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+  <div class="sheet-body" id="basketBody"></div>
+  <div class="sheet-actions">
+    <div class="total-row"><span>Total</span><strong id="basketTotal">-</strong></div>
+    <button class="btn btn-green btn-block" id="checkoutBtn" type="button">Checkout</button>
+  </div>
+</dialog>
+
+<!-- sign in -->
+<dialog id="loginDialog" class="sheet small" aria-labelledby="loginTitle">
+  <form method="dialog" class="sheet-close-row"><h2 id="loginTitle">Log in with Steam</h2><button class="icon-btn" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+  <div class="sheet-body">
+    <p>We need your Steam account so your purchase is delivered to the right player on the server.</p>
+  </div>
+  <div class="sheet-actions" id="loginActions"></div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
