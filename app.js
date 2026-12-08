@@ -178,7 +178,7 @@
       const b = await ensureBasket();
       const r = await api(acct('/baskets/' + encodeURIComponent(b.ident) + '/auth?returnUrl=' + encodeURIComponent(SITE + '?auth=1')));
       const opts = Array.isArray(r) ? r : (r.data || []);
-      box.replaceChildren(...opts.map((o) => el('a', { class: 'btn btn-teal btn-block', href: o.url }, 'Continue with ' + (o.name || 'Steam'))));
+      box.replaceChildren(...opts.map((o) => el('a', { class: 'btn btn-teal btn-block', href: o.url }, svg('<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>'), /rust|steam/i.test(o.name || '') ? 'Log in with Steam' : 'Continue with ' + o.name)));
       if (!opts.length) box.replaceChildren(el('p', { class: 'empty' }, 'Sign-in is not available right now. Please try again shortly.'));
     } catch (e) {
       box.replaceChildren(el('p', { class: 'empty' }, 'Could not start sign-in: ' + e.message));
@@ -206,7 +206,7 @@
       lines = (d.innerHTML.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|h\d)>/gi, '\n'))
         .replace(/<[^>]+>/g, '').split('\n').map((s) => s.replace(/&nbsp;/g, ' ').trim()).filter(Boolean);
     }
-    return lines.filter((l) => !/^\d+\s+days? of/i.test(l) && !/^everything in/i.test(l) && l.length < 90);
+    return lines.filter((l) => !/^\d+\s+days? of/i.test(l) && !/^everything in/i.test(l) && !/chat tag/i.test(l) && l.length < 90);
   }
 
   function priceNode(p) {
